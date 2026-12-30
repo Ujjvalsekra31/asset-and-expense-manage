@@ -1,12 +1,14 @@
 import '../models/asset.dart';
 import '../models/expense.dart';
 import '../models/insurance.dart';
+import '../models/warranty.dart';
 
 // Temporary in-memory data. Supabase calls will replace this.
 class AppStore {
   static final List<Asset> assets = [];
   static final List<Expense> expenses = [];
   static final List<InsurancePolicy> policies = [];
+  static final List<Warranty> warranties = [];
 
   static void createAsset({
     required String name,
@@ -37,25 +39,55 @@ class AppStore {
         (e) => e.assetId == assetId && e.type == ExpenseType.purchase,
   );
 
-  // Saves the policy and, if a premium was entered, its expense.
+  // Adds the money paid for a cover. A future start date counts as today.
+  static void _addCoverExpense(
+      String assetId,
+      ExpenseType type,
+      double amount,
+      DateTime start,
+      ) {
+    final today = DateTime.now();
+    expenses.add(
+      Expense(
+        assetId: assetId,
+        type: type,
+        amount: amount,
+        date: start.isAfter(today) ? today : start,
+      ),
+    );
+  }
+
   static void addPolicy(InsurancePolicy policy) {
     policies.add(policy);
     final premium = policy.premiumAmount;
     if (premium != null) {
-      final today = DateTime.now();
-      expenses.add(
-        Expense(
-          assetId: policy.assetId,
-          type: ExpenseType.insurancePremium,
-          amount: premium,
-          date: policy.startDate.isAfter(today) ? today : policy.startDate,
-        ),
+      _addCoverExpense(
+        policy.assetId,
+        ExpenseType.insurancePremium,
+        premium,
+        policy.startDate,
+      );
+    }
+  }
+
+  static void addWarranty(Warranty warranty) {
+    warranties.add(warranty);
+    final cost = warranty.cost;
+    if (cost != null) {
+      _addCoverExpense(
+        warranty.assetId,
+        ExpenseType.warranty,
+        cost,
+        warranty.startDate,
       );
     }
   }
 
   static List<InsurancePolicy> policiesFor(String assetId) =>
       policies.where((p) => p.assetId == assetId).toList();
+
+  static List<Warranty> warrantiesFor(String assetId) =>
+      warranties.where((w) => w.assetId == assetId).toList();
 
   static double tco(String assetId) => expenses
       .where((e) => e.assetId == assetId)
@@ -65,5 +97,6 @@ class AppStore {
     assets.clear();
     expenses.clear();
     policies.clear();
+    warranties.clear();
   }
 }
