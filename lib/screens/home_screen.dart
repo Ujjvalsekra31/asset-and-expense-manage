@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import 'assets_screen.dart';
+import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
 import 'login_screen.dart';
 
@@ -35,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: switch (_index) {
         1 => const AssetsScreen(),
         2 => const ExpensesScreen(),
-        _ => const Center(child: Text('Dashboard screen')),
+        _ => const DashboardScreen(),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
