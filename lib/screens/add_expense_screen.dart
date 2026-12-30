@@ -79,8 +79,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Expense type'),
               items: [
+                // Insurance premiums need a policy, so they are added there.
                 for (final t in ExpenseType.values)
-                  DropdownMenuItem(value: t, child: Text(t.label)),
+                  if (t != ExpenseType.insurancePremium)
+                    DropdownMenuItem(value: t, child: Text(t.label)),
               ],
               onChanged: (t) => _type = t!,
               validator: _checkType,

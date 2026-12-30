@@ -23,8 +23,9 @@ class _LoginScreenState extends State<LoginScreen> {
         .trim()
         .toLowerCase()
         .replaceAll(RegExp(r'\s+'), '_')
-        .replaceAll(RegExp(r'[^a-z0-9_]'), '');
-    if (id.length > 20) id = id.substring(0, 20);
+        .replaceAll(RegExp(r'[^a-z0-9_]'), '')
+        .replaceFirst(RegExp(r'^[^a-z]+'), '');
+    if (id.length > 30) id = id.substring(0, 30);
     if (id.isNotEmpty && id.length < 4) id = '${id}_01';
     _userId.text = id;
   }
@@ -38,8 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   String? _checkUserId(String? value) {
-    final valid = RegExp(r'^[a-zA-Z0-9_]{4,20}$').hasMatch(value?.trim() ?? '');
-    return valid ? null : 'Use 4-20 letters, numbers or _';
+    final id = (value?.trim() ?? '').toLowerCase();
+    final valid = RegExp(r'^[a-z][a-z0-9_]{3,29}$').hasMatch(id);
+    return valid ? null : '4-30 letters, numbers or _ (start with a letter)';
   }
 
   String? _checkEmail(String? value) {
@@ -47,6 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email.isEmpty) return null;
     final valid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
     return valid ? null : 'Enter a valid email';
+  }
+
+  String? _checkPassword(String? value) {
+    final length = value?.length ?? 0;
+    return length >= 8 && length <= 128 ? null : 'Use 8-128 characters';
   }
 
   @override
@@ -108,9 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _password,
                   obscureText: true,
                   decoration: const InputDecoration(labelText: 'Password'),
-                  validator: (v) => v == null || v.length < 8
-                      ? 'Use at least 8 characters'
-                      : null,
+                  validator: _checkPassword,
                 ),
                 if (!_isLogin)
                   TextFormField(
