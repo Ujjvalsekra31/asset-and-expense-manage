@@ -1,14 +1,15 @@
 enum ExpenseType {
-  purchase('purchase'),
-  insurancePremium('insurance_premium'),
-  warranty('warranty'),
-  repair('repair'),
-  maintenance('maintenance'),
-  accessories('accessories'),
-  other('other');
+  purchase('purchase', 'Purchase'),
+  insurancePremium('insurance_premium', 'Insurance Premium'),
+  warranty('warranty', 'Warranty'),
+  repair('repair', 'Repair'),
+  maintenance('maintenance', 'Maintenance'),
+  accessories('accessories', 'Accessories'),
+  other('other', 'Other');
 
-  const ExpenseType(this.dbValue);
+  const ExpenseType(this.dbValue, this.label);
   final String dbValue;
+  final String label;
 }
 
 class Expense {

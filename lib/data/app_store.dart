@@ -28,6 +28,13 @@ class AppStore {
     }
   }
 
+  static void addExpense(Expense expense) => expenses.add(expense);
+
+  // The design allows only one purchase expense per asset.
+  static bool hasPurchase(String assetId) => expenses.any(
+        (e) => e.assetId == assetId && e.type == ExpenseType.purchase,
+  );
+
   static double tco(String assetId) => expenses
       .where((e) => e.assetId == assetId)
       .fold(0.0, (sum, e) => sum + e.amount);
