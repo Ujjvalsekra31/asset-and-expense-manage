@@ -1,6 +1,7 @@
 import '../models/asset.dart';
 import '../models/expense.dart';
 import '../models/insurance.dart';
+import '../models/service_record.dart';
 import '../models/warranty.dart';
 
 // Temporary in-memory data. Supabase calls will replace this.
@@ -9,6 +10,7 @@ class AppStore {
   static final List<Expense> expenses = [];
   static final List<InsurancePolicy> policies = [];
   static final List<Warranty> warranties = [];
+  static final List<ServiceRecord> services = [];
 
   static void createAsset({
     required String name,
@@ -39,12 +41,12 @@ class AppStore {
         (e) => e.assetId == assetId && e.type == ExpenseType.purchase,
   );
 
-  // Adds the money paid for a cover. A future start date counts as today.
-  static void _addCoverExpense(
+  // Adds the money paid for a record. A future date counts as today.
+  static void _addLinkedExpense(
       String assetId,
       ExpenseType type,
       double amount,
-      DateTime start,
+      DateTime date,
       ) {
     final today = DateTime.now();
     expenses.add(
@@ -52,7 +54,7 @@ class AppStore {
         assetId: assetId,
         type: type,
         amount: amount,
-        date: start.isAfter(today) ? today : start,
+        date: date.isAfter(today) ? today : date,
       ),
     );
   }
@@ -61,7 +63,7 @@ class AppStore {
     policies.add(policy);
     final premium = policy.premiumAmount;
     if (premium != null) {
-      _addCoverExpense(
+      _addLinkedExpense(
         policy.assetId,
         ExpenseType.insurancePremium,
         premium,
@@ -74,11 +76,26 @@ class AppStore {
     warranties.add(warranty);
     final cost = warranty.cost;
     if (cost != null) {
-      _addCoverExpense(
+      _addLinkedExpense(
         warranty.assetId,
         ExpenseType.warranty,
         cost,
         warranty.startDate,
+      );
+    }
+  }
+
+  static void addService(ServiceRecord record) {
+    services.add(record);
+    final cost = record.cost;
+    if (cost != null) {
+      _addLinkedExpense(
+        record.assetId,
+        record.type == ServiceType.repair
+            ? ExpenseType.repair
+            : ExpenseType.maintenance,
+        cost,
+        record.serviceDate,
       );
     }
   }
@@ -89,6 +106,9 @@ class AppStore {
   static List<Warranty> warrantiesFor(String assetId) =>
       warranties.where((w) => w.assetId == assetId).toList();
 
+  static List<ServiceRecord> servicesFor(String assetId) =>
+      services.where((s) => s.assetId == assetId).toList();
+
   static double tco(String assetId) => expenses
       .where((e) => e.assetId == assetId)
       .fold(0.0, (sum, e) => sum + e.amount);
@@ -98,5 +118,6 @@ class AppStore {
     expenses.clear();
     policies.clear();
     warranties.clear();
+    services.clear();
   }
 }

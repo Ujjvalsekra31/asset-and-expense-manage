@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import '../models/asset.dart';
 import 'add_insurance_screen.dart';
+import 'add_service_screen.dart';
 import 'add_warranty_screen.dart';
 
 class AssetDetailScreen extends StatefulWidget {
@@ -24,11 +25,16 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
     if (mounted) setState(() {});
   }
 
+  Widget _empty(String text) {
+    return Padding(padding: const EdgeInsets.all(16), child: Text(text));
+  }
+
   @override
   Widget build(BuildContext context) {
     final asset = widget.asset;
     final policies = AppStore.policiesFor(asset.id);
     final warranties = AppStore.warrantiesFor(asset.id);
+    final services = AppStore.servicesFor(asset.id);
 
     return Scaffold(
       appBar: AppBar(title: Text(asset.name)),
@@ -45,11 +51,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           ),
           const Divider(),
           const Text('Insurance'),
-          if (policies.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No insurance added yet.'),
-            ),
+          if (policies.isEmpty) _empty('No insurance added yet.'),
           for (final p in policies)
             Card(
               child: ListTile(
@@ -66,11 +68,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           ),
           const Divider(),
           const Text('Warranty'),
-          if (warranties.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No warranty added yet.'),
-            ),
+          if (warranties.isEmpty) _empty('No warranty added yet.'),
           for (final w in warranties)
             Card(
               child: ListTile(
@@ -88,6 +86,30 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           FilledButton(
             onPressed: () => _open(AddWarrantyScreen(assetId: asset.id)),
             child: const Text('Add warranty'),
+          ),
+          const Divider(),
+          const Text('Service'),
+          if (services.isEmpty) _empty('No service logged yet.'),
+          for (final s in services)
+            Card(
+              child: ListTile(
+                title: Text(
+                  s.provider == null
+                      ? s.type.label
+                      : '${s.type.label} • ${s.provider}',
+                ),
+                subtitle: Text(
+                  s.nextDueDate == null
+                      ? _format(s.serviceDate)
+                      : '${_format(s.serviceDate)} • '
+                      'Next due ${_format(s.nextDueDate!)}',
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => _open(AddServiceScreen(assetId: asset.id)),
+            child: const Text('Log service'),
           ),
         ],
       ),

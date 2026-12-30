@@ -1,0 +1,149 @@
+import 'package:material_ui/material_ui.dart';
+import '../data/app_store.dart';
+import '../models/service_record.dart';
+
+class AddServiceScreen extends StatefulWidget {
+  const AddServiceScreen({super.key, required this.assetId});
+
+  final String assetId;
+
+  @override
+  State<AddServiceScreen> createState() => _AddServiceScreenState();
+}
+
+class _AddServiceScreenState extends State<AddServiceScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _provider = TextEditingController();
+  final _description = TextEditingController();
+  final _cost = TextEditingController();
+  ServiceType _type = ServiceType.maintenance;
+  DateTime _date = DateTime.now();
+  DateTime? _nextDue;
+
+  String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+  Future<void> _pickServiceDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(1980),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  Future<void> _pickNextDue() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _nextDue ?? DateTime.now(),
+      firstDate: DateTime(1980),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) setState(() => _nextDue = picked);
+  }
+
+  String? _checkCost(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final valid = RegExp(r'^\d{1,10}(\.\d{1,2})?$').hasMatch(text);
+    return valid && double.parse(text) > 0 ? null : 'Enter a valid amount';
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    final nextDue = _nextDue;
+    if (nextDue != null &&
+        !DateUtils.dateOnly(nextDue).isAfter(DateUtils.dateOnly(_date))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Next due date must be after service date'),
+        ),
+      );
+      return;
+    }
+    final provider = _provider.text.trim();
+    final description = _description.text.trim();
+    AppStore.addService(
+      ServiceRecord(
+        assetId: widget.assetId,
+        type: _type,
+        serviceDate: _date,
+        provider: provider.isEmpty ? null : provider,
+        description: description.isEmpty ? null : description,
+        nextDueDate: nextDue,
+        cost: double.tryParse(_cost.text.trim()),
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _provider.dispose();
+    _description.dispose();
+    _cost.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Log Service')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DropdownButtonFormField<ServiceType>(
+              initialValue: _type,
+              decoration: const InputDecoration(labelText: 'Service type'),
+              items: [
+                for (final t in ServiceType.values)
+                  DropdownMenuItem(value: t, child: Text(t.label)),
+              ],
+              onChanged: (t) => _type = t!,
+            ),
+            TextFormField(
+              controller: _provider,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                labelText: 'Service provider (optional)',
+              ),
+            ),
+            TextFormField(
+              controller: _description,
+              maxLength: 2000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Description (optional)',
+              ),
+            ),
+            TextFormField(
+              controller: _cost,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Cost paid ₹ (optional)',
+              ),
+              validator: _checkCost,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _pickServiceDate,
+              child: Text('Service date: ${_format(_date)}'),
+            ),
+            OutlinedButton(
+              onPressed: _pickNextDue,
+              child: Text(
+                _nextDue == null
+                    ? 'Select next due date (optional)'
+                    : 'Next due: ${_format(_nextDue!)}',
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _save, child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+  }
+}
