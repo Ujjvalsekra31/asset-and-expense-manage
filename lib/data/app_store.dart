@@ -1,4 +1,5 @@
 import '../models/asset.dart';
+import '../models/entity.dart';
 import '../models/expense.dart';
 import '../models/insurance.dart';
 import '../models/service_record.dart';
@@ -6,11 +7,70 @@ import '../models/warranty.dart';
 
 // Temporary in-memory data. Supabase calls will replace this.
 class AppStore {
-  static final List<Asset> assets = [];
-  static final List<Expense> expenses = [];
-  static final List<InsurancePolicy> policies = [];
-  static final List<Warranty> warranties = [];
-  static final List<ServiceRecord> services = [];
+  static final List<Entity> entities = _defaultEntities();
+  static String selectedEntityId = 'e1';
+
+  static final List<Asset> _assets = [];
+  static final List<Expense> _expenses = [];
+  static final List<InsurancePolicy> _policies = [];
+  static final List<Warranty> _warranties = [];
+  static final List<ServiceRecord> _services = [];
+
+  static List<Entity> _defaultEntities() => [
+    Entity(id: 'e1', name: 'Home'),
+    Entity(id: 'e2', name: 'Office'),
+    Entity(id: 'e3', name: 'Entity 3'),
+    Entity(id: 'e4', name: 'Entity 4'),
+    Entity(id: 'e5', name: 'Entity 5'),
+  ];
+
+  static String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  // Screens see only the selected entity's data.
+  static List<Asset> get assets =>
+      _assets.where((a) => a.entityId == selectedEntityId).toList();
+
+  static Set<String> get _assetIds => {for (final a in assets) a.id};
+
+  static List<Expense> get expenses {
+    final ids = _assetIds;
+    return _expenses.where((e) => ids.contains(e.assetId)).toList();
+  }
+
+  static List<InsurancePolicy> get policies {
+    final ids = _assetIds;
+    return _policies.where((p) => ids.contains(p.assetId)).toList();
+  }
+
+  static List<Warranty> get warranties {
+    final ids = _assetIds;
+    return _warranties.where((w) => ids.contains(w.assetId)).toList();
+  }
+
+  static List<ServiceRecord> get services {
+    final ids = _assetIds;
+    return _services.where((s) => ids.contains(s.assetId)).toList();
+  }
+
+  static Entity get selectedEntity =>
+      entities.firstWhere((e) => e.id == selectedEntityId);
+
+  static int assetCount(String entityId) =>
+      _assets.where((a) => a.entityId == entityId).length;
+
+  static bool nameTaken(String name, {String? exceptId}) => entities.any(
+        (e) => e.id != exceptId && e.name.toLowerCase() == name.toLowerCase(),
+  );
+
+  static void addEntity(String name) =>
+      entities.add(Entity(id: _newId(), name: name));
+
+  // Only an empty entity can be deleted.
+  static bool deleteEntity(String id) {
+    if (assetCount(id) > 0) return false;
+    entities.removeWhere((e) => e.id == id);
+    return true;
+  }
 
   static void createAsset({
     required String name,
@@ -18,12 +78,18 @@ class AppStore {
     DateTime? date,
     double? price,
   }) {
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
-    assets.add(
-      Asset(id: id, name: name, category: category, purchaseDate: date),
+    final id = _newId();
+    _assets.add(
+      Asset(
+        id: id,
+        entityId: selectedEntityId,
+        name: name,
+        category: category,
+        purchaseDate: date,
+      ),
     );
     if (price != null) {
-      expenses.add(
+      _expenses.add(
         Expense(
           assetId: id,
           type: ExpenseType.purchase,
@@ -34,10 +100,10 @@ class AppStore {
     }
   }
 
-  static void addExpense(Expense expense) => expenses.add(expense);
+  static void addExpense(Expense expense) => _expenses.add(expense);
 
   // The design allows only one purchase expense per asset.
-  static bool hasPurchase(String assetId) => expenses.any(
+  static bool hasPurchase(String assetId) => _expenses.any(
         (e) => e.assetId == assetId && e.type == ExpenseType.purchase,
   );
 
@@ -49,7 +115,7 @@ class AppStore {
       DateTime date,
       ) {
     final today = DateTime.now();
-    expenses.add(
+    _expenses.add(
       Expense(
         assetId: assetId,
         type: type,
@@ -60,7 +126,7 @@ class AppStore {
   }
 
   static void addPolicy(InsurancePolicy policy) {
-    policies.add(policy);
+    _policies.add(policy);
     final premium = policy.premiumAmount;
     if (premium != null) {
       _addLinkedExpense(
@@ -73,7 +139,7 @@ class AppStore {
   }
 
   static void addWarranty(Warranty warranty) {
-    warranties.add(warranty);
+    _warranties.add(warranty);
     final cost = warranty.cost;
     if (cost != null) {
       _addLinkedExpense(
@@ -86,7 +152,7 @@ class AppStore {
   }
 
   static void addService(ServiceRecord record) {
-    services.add(record);
+    _services.add(record);
     final cost = record.cost;
     if (cost != null) {
       _addLinkedExpense(
@@ -101,23 +167,27 @@ class AppStore {
   }
 
   static List<InsurancePolicy> policiesFor(String assetId) =>
-      policies.where((p) => p.assetId == assetId).toList();
+      _policies.where((p) => p.assetId == assetId).toList();
 
   static List<Warranty> warrantiesFor(String assetId) =>
-      warranties.where((w) => w.assetId == assetId).toList();
+      _warranties.where((w) => w.assetId == assetId).toList();
 
   static List<ServiceRecord> servicesFor(String assetId) =>
-      services.where((s) => s.assetId == assetId).toList();
+      _services.where((s) => s.assetId == assetId).toList();
 
-  static double tco(String assetId) => expenses
+  static double tco(String assetId) => _expenses
       .where((e) => e.assetId == assetId)
       .fold(0.0, (sum, e) => sum + e.amount);
 
   static void clear() {
-    assets.clear();
-    expenses.clear();
-    policies.clear();
-    warranties.clear();
-    services.clear();
+    entities
+      ..clear()
+      ..addAll(_defaultEntities());
+    selectedEntityId = 'e1';
+    _assets.clear();
+    _expenses.clear();
+    _policies.clear();
+    _warranties.clear();
+    _services.clear();
   }
 }

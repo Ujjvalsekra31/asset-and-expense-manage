@@ -3,7 +3,6 @@ import '../data/app_store.dart';
 import 'assets_screen.dart';
 import 'dashboard_screen.dart';
 import 'expenses_screen.dart';
-import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,22 +15,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
   static const _titles = ['Dashboard', 'Assets', 'Expenses'];
 
-  void _logout() {
-    AppStore.clear();
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_index]),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
-        ],
+        title: Text('${AppStore.selectedEntity.name} • ${_titles[_index]}'),
       ),
       body: switch (_index) {
         1 => const AssetsScreen(),
