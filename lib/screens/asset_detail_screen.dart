@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import '../models/asset.dart';
+import 'add_asset_screen.dart';
 import 'add_insurance_screen.dart';
 import 'add_service_screen.dart';
 import 'add_warranty_screen.dart';
@@ -15,6 +16,42 @@ class AssetDetailScreen extends StatefulWidget {
 }
 
 class _AssetDetailScreenState extends State<AssetDetailScreen> {
+  late Asset _asset = widget.asset;
+
+  Future<void> _edit() async {
+    final updated = await Navigator.push<Asset>(
+      context,
+      MaterialPageRoute(builder: (_) => AddAssetScreen(asset: _asset)),
+    );
+    if (updated != null && mounted) setState(() => _asset = updated);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete asset?'),
+        content: const Text(
+          'Its expenses, insurance, warranty and service records '
+              'will also be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    AppStore.deleteAsset(_asset.id);
+    Navigator.pop(context);
+  }
+
   String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
   Future<void> _open(Widget screen) async {
@@ -31,13 +68,19 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final asset = widget.asset;
+    final asset = _asset;
     final policies = AppStore.policiesFor(asset.id);
     final warranties = AppStore.warrantiesFor(asset.id);
     final services = AppStore.servicesFor(asset.id);
 
     return Scaffold(
-      appBar: AppBar(title: Text(asset.name)),
+      appBar: AppBar(
+        title: Text(asset.name),
+        actions: [
+          IconButton(icon: const Icon(Icons.edit), onPressed: _edit),
+          IconButton(icon: const Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

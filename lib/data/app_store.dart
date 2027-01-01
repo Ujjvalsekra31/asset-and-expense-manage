@@ -100,6 +100,47 @@ class AppStore {
     }
   }
 
+  static Asset updateAsset(
+      Asset old, {
+        required String name,
+        required AssetCategory category,
+        DateTime? date,
+      }) {
+    final updated = Asset(
+      id: old.id,
+      entityId: old.entityId,
+      name: name,
+      category: category,
+      purchaseDate: date,
+    );
+    _assets[_assets.indexWhere((a) => a.id == old.id)] = updated;
+
+    // Keep the purchase expense on the same date as the asset.
+    if (date != null) {
+      final i = _expenses.indexWhere(
+            (e) => e.assetId == old.id && e.type == ExpenseType.purchase,
+      );
+      if (i != -1) {
+        _expenses[i] = Expense(
+          assetId: old.id,
+          type: ExpenseType.purchase,
+          amount: _expenses[i].amount,
+          date: date,
+        );
+      }
+    }
+    return updated;
+  }
+
+  // Removes the asset and everything linked to it.
+  static void deleteAsset(String id) {
+    _assets.removeWhere((a) => a.id == id);
+    _expenses.removeWhere((e) => e.assetId == id);
+    _policies.removeWhere((p) => p.assetId == id);
+    _warranties.removeWhere((w) => w.assetId == id);
+    _services.removeWhere((s) => s.assetId == id);
+  }
+
   static void addExpense(Expense expense) => _expenses.add(expense);
 
   // The design allows only one purchase expense per asset.

@@ -3,7 +3,10 @@ import '../data/app_store.dart';
 import '../models/asset.dart';
 
 class AddAssetScreen extends StatefulWidget {
-  const AddAssetScreen({super.key});
+  const AddAssetScreen({super.key, this.asset});
+
+  // Null means a new asset, otherwise this asset is edited.
+  final Asset? asset;
 
   @override
   State<AddAssetScreen> createState() => _AddAssetScreenState();
@@ -11,10 +14,13 @@ class AddAssetScreen extends StatefulWidget {
 
 class _AddAssetScreenState extends State<AddAssetScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.asset?.name);
   final _price = TextEditingController();
-  AssetCategory _category = AssetCategory.electronics;
-  DateTime? _date;
+  late AssetCategory _category =
+      widget.asset?.category ?? AssetCategory.electronics;
+  late DateTime? _date = widget.asset?.purchaseDate;
+
+  bool get _isEdit => widget.asset != null;
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -28,6 +34,16 @@ class _AddAssetScreenState extends State<AddAssetScreen> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    if (_isEdit) {
+      final updated = AppStore.updateAsset(
+        widget.asset!,
+        name: _name.text.trim(),
+        category: _category,
+        date: _date,
+      );
+      Navigator.pop(context, updated);
+      return;
+    }
     AppStore.createAsset(
       name: _name.text.trim(),
       category: _category,
@@ -54,7 +70,7 @@ class _AddAssetScreenState extends State<AddAssetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Asset')),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit Asset' : 'Add Asset')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -75,14 +91,17 @@ class _AddAssetScreenState extends State<AddAssetScreen> {
               ],
               onChanged: (c) => _category = c!,
             ),
-            TextFormField(
-              controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Purchase price ₹ (incl. tax, optional)',
+            if (!_isEdit)
+              TextFormField(
+                controller: _price,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Purchase price ₹ (incl. tax, optional)',
+                ),
+                validator: _checkPrice,
               ),
-              validator: _checkPrice,
-            ),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: _pickDate,
