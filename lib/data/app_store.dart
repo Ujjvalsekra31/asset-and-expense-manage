@@ -143,9 +143,31 @@ class AppStore {
 
   static void addExpense(Expense expense) => _expenses.add(expense);
 
+  static void updateExpense(Expense old, Expense updated) {
+    _expenses[_expenses.indexOf(old)] = updated;
+
+    // Keep the asset's purchase date the same as its purchase expense.
+    if (updated.type != ExpenseType.purchase) return;
+    final i = _assets.indexWhere((a) => a.id == updated.assetId);
+    final asset = _assets[i];
+    if (asset.purchaseDate == null) return;
+    _assets[i] = Asset(
+      id: asset.id,
+      entityId: asset.entityId,
+      name: asset.name,
+      category: asset.category,
+      purchaseDate: updated.date,
+    );
+  }
+
+  static void deleteExpense(Expense expense) => _expenses.remove(expense);
+
   // The design allows only one purchase expense per asset.
-  static bool hasPurchase(String assetId) => _expenses.any(
-        (e) => e.assetId == assetId && e.type == ExpenseType.purchase,
+  static bool hasPurchase(String assetId, {Expense? except}) => _expenses.any(
+        (e) =>
+    e != except &&
+        e.assetId == assetId &&
+        e.type == ExpenseType.purchase,
   );
 
   // Adds the money paid for a record. A future date counts as today.

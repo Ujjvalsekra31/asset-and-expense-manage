@@ -3,7 +3,10 @@ import '../data/app_store.dart';
 import '../models/expense.dart';
 
 class AddExpenseScreen extends StatefulWidget {
-  const AddExpenseScreen({super.key});
+  const AddExpenseScreen({super.key, this.expense});
+
+  // Null means a new expense, otherwise this expense is edited.
+  final Expense? expense;
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -11,10 +14,23 @@ class AddExpenseScreen extends StatefulWidget {
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _amount = TextEditingController();
-  String _assetId = AppStore.assets.first.id;
-  ExpenseType _type = ExpenseType.maintenance;
-  DateTime _date = DateTime.now();
+  late final _amount = TextEditingController(
+    text: widget.expense?.amount.toStringAsFixed(2),
+  );
+  late String _assetId = widget.expense?.assetId ?? AppStore.assets.first.id;
+  late ExpenseType _type = widget.expense?.type ?? ExpenseType.maintenance;
+  late DateTime _date = widget.expense?.date ?? DateTime.now();
+
+  bool get _isEdit => widget.expense != null;
+
+  // Insurance premiums need a policy, so their type cannot be changed.
+  List<ExpenseType> get _types =>
+      widget.expense?.type == ExpenseType.insurancePremium
+          ? [ExpenseType.insurancePremium]
+          : [
+        for (final t in ExpenseType.values)
+          if (t != ExpenseType.insurancePremium) t,
+      ];
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -33,21 +49,47 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   String? _checkType(ExpenseType? type) {
-    final duplicate =
-        type == ExpenseType.purchase && AppStore.hasPurchase(_assetId);
+    final duplicate = type == ExpenseType.purchase &&
+        AppStore.hasPurchase(_assetId, except: widget.expense);
     return duplicate ? 'Purchase is already added for this asset' : null;
   }
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    AppStore.addExpense(
-      Expense(
-        assetId: _assetId,
-        type: _type,
-        amount: double.parse(_amount.text.trim()),
-        date: _date,
+    final expense = Expense(
+      assetId: _assetId,
+      type: _type,
+      amount: double.parse(_amount.text.trim()),
+      date: _date,
+    );
+    if (_isEdit) {
+      AppStore.updateExpense(widget.expense!, expense);
+    } else {
+      AppStore.addExpense(expense);
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete expense?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    AppStore.deleteExpense(widget.expense!);
     Navigator.pop(context);
   }
 
@@ -60,7 +102,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Expense')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit Expense' : 'Add Expense'),
+        actions: [
+          if (_isEdit)
+            IconButton(icon: const Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -73,16 +121,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 for (final a in AppStore.assets)
                   DropdownMenuItem(value: a.id, child: Text(a.name)),
               ],
-              onChanged: (id) => _assetId = id!,
+              // The asset of an existing expense stays the same.
+              onChanged: _isEdit ? null : (id) => _assetId = id!,
             ),
             DropdownButtonFormField<ExpenseType>(
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Expense type'),
               items: [
-                // Insurance premiums need a policy, so they are added there.
-                for (final t in ExpenseType.values)
-                  if (t != ExpenseType.insurancePremium)
-                    DropdownMenuItem(value: t, child: Text(t.label)),
+                for (final t in _types)
+                  DropdownMenuItem(value: t, child: Text(t.label)),
               ],
               onChanged: (t) => _type = t!,
               validator: _checkType,

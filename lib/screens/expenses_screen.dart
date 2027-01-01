@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
+import '../models/expense.dart';
 import 'add_expense_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -10,7 +11,8 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
-  Future<void> _openAdd() async {
+  // Opens the form to add a new expense, or to edit the given one.
+  Future<void> _openForm([Expense? expense]) async {
     if (AppStore.assets.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -19,7 +21,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
+      MaterialPageRoute(builder: (_) => AddExpenseScreen(expense: expense)),
     );
     if (mounted) setState(() {});
   }
@@ -47,6 +49,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               itemBuilder: (context, i) {
                 final e = expenses[i];
                 return ListTile(
+                  onTap: () => _openForm(e),
                   title: Text(e.type.label),
                   subtitle: Text(
                     '${names[e.assetId]} • '
@@ -60,7 +63,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _openAdd,
+        onPressed: () => _openForm(),
         child: const Icon(Icons.add),
       ),
     );
