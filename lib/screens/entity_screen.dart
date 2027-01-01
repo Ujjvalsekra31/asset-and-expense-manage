@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
+import '../data/family_store.dart';
 import '../models/entity.dart';
+import 'family_screen.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 
@@ -85,8 +87,16 @@ class _EntityScreenState extends State<EntityScreen> {
     if (mounted) setState(() {});
   }
 
+  void _openFamily() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FamilyScreen()),
+    );
+  }
+
   void _logout() {
     AppStore.clear();
+    FamilyStore.clear();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -132,7 +142,7 @@ class _EntityScreenState extends State<EntityScreen> {
             child: ListTile(
               leading: const Icon(Icons.group),
               title: const Text('Family'),
-              onTap: () => _message('Family is coming soon'),
+              onTap: _openFamily,
             ),
           ),
         ],
