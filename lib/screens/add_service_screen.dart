@@ -3,9 +3,12 @@ import '../data/app_store.dart';
 import '../models/service_record.dart';
 
 class AddServiceScreen extends StatefulWidget {
-  const AddServiceScreen({super.key, required this.assetId});
+  const AddServiceScreen({super.key, required this.assetId, this.record});
 
   final String assetId;
+
+  // Null means a new record, otherwise this record is edited.
+  final ServiceRecord? record;
 
   @override
   State<AddServiceScreen> createState() => _AddServiceScreenState();
@@ -13,12 +16,20 @@ class AddServiceScreen extends StatefulWidget {
 
 class _AddServiceScreenState extends State<AddServiceScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _provider = TextEditingController();
-  final _description = TextEditingController();
-  final _cost = TextEditingController();
-  ServiceType _type = ServiceType.maintenance;
-  DateTime _date = DateTime.now();
-  DateTime? _nextDue;
+  late final _provider = TextEditingController(text: widget.record?.provider);
+  late final _description = TextEditingController(
+    text: widget.record?.description,
+  );
+  late final _cost = TextEditingController(
+    text: widget.record == null
+        ? null
+        : AppStore.linkedAmount(widget.record!)?.toStringAsFixed(2),
+  );
+  late ServiceType _type = widget.record?.type ?? ServiceType.maintenance;
+  late DateTime _date = widget.record?.serviceDate ?? DateTime.now();
+  late DateTime? _nextDue = widget.record?.nextDueDate;
+
+  bool get _isEdit => widget.record != null;
 
   String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -63,17 +74,43 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
     }
     final provider = _provider.text.trim();
     final description = _description.text.trim();
-    AppStore.addService(
-      ServiceRecord(
-        assetId: widget.assetId,
-        type: _type,
-        serviceDate: _date,
-        provider: provider.isEmpty ? null : provider,
-        description: description.isEmpty ? null : description,
-        nextDueDate: nextDue,
-        cost: double.tryParse(_cost.text.trim()),
+    final record = ServiceRecord(
+      assetId: widget.assetId,
+      type: _type,
+      serviceDate: _date,
+      provider: provider.isEmpty ? null : provider,
+      description: description.isEmpty ? null : description,
+      nextDueDate: nextDue,
+      cost: double.tryParse(_cost.text.trim()),
+    );
+    if (_isEdit) {
+      AppStore.updateService(widget.record!, record);
+    } else {
+      AppStore.addService(record);
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete service record?'),
+        content: const Text('Its expense will also be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    AppStore.deleteService(widget.record!);
     Navigator.pop(context);
   }
 
@@ -88,7 +125,13 @@ class _AddServiceScreenState extends State<AddServiceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Log Service')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit Service' : 'Log Service'),
+        actions: [
+          if (_isEdit)
+            IconButton(icon: const Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(

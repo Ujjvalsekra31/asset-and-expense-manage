@@ -16,6 +16,9 @@ class AppStore {
   static final List<Warranty> _warranties = [];
   static final List<ServiceRecord> _services = [];
 
+  // Insurance, warranty or service record -> the expense made for it.
+  static final Map<Object, Expense> _linked = {};
+
   static List<Entity> _defaultEntities() => [
     Entity(id: 'e1', name: 'Home'),
     Entity(id: 'e2', name: 'Office'),
@@ -139,12 +142,16 @@ class AppStore {
     _policies.removeWhere((p) => p.assetId == id);
     _warranties.removeWhere((w) => w.assetId == id);
     _services.removeWhere((s) => s.assetId == id);
+    _linked.removeWhere((_, e) => e.assetId == id);
   }
 
   static void addExpense(Expense expense) => _expenses.add(expense);
 
   static void updateExpense(Expense old, Expense updated) {
     _expenses[_expenses.indexOf(old)] = updated;
+    for (final record in _linked.keys.toList()) {
+      if (_linked[record] == old) _linked[record] = updated;
+    }
 
     // Keep the asset's purchase date the same as its purchase expense.
     if (updated.type != ExpenseType.purchase) return;
@@ -160,7 +167,10 @@ class AppStore {
     );
   }
 
-  static void deleteExpense(Expense expense) => _expenses.remove(expense);
+  static void deleteExpense(Expense expense) {
+    _expenses.remove(expense);
+    _linked.removeWhere((_, e) => e == expense);
+  }
 
   // The design allows only one purchase expense per asset.
   static bool hasPurchase(String assetId, {Expense? except}) => _expenses.any(
@@ -170,64 +180,120 @@ class AppStore {
         e.type == ExpenseType.purchase,
   );
 
-  // Adds the money paid for a record. A future date counts as today.
-  static void _addLinkedExpense(
+  // Amount currently paid for a record, if it has an expense.
+  static double? linkedAmount(Object record) => _linked[record]?.amount;
+
+  // Adds, changes or removes the expense of a record.
+  // A future date counts as today.
+  static void _syncLinked(
+      Object? old,
+      Object record,
       String assetId,
       ExpenseType type,
-      double amount,
+      double? amount,
       DateTime date,
       ) {
+    final previous = old == null ? null : _linked.remove(old);
+    final index = previous == null ? -1 : _expenses.indexOf(previous);
+    if (amount == null) {
+      if (index != -1) _expenses.removeAt(index);
+      return;
+    }
     final today = DateTime.now();
-    _expenses.add(
-      Expense(
-        assetId: assetId,
-        type: type,
-        amount: amount,
-        date: date.isAfter(today) ? today : date,
-      ),
+    final expense = Expense(
+      assetId: assetId,
+      type: type,
+      amount: amount,
+      date: date.isAfter(today) ? today : date,
     );
+    if (index == -1) {
+      _expenses.add(expense);
+    } else {
+      _expenses[index] = expense;
+    }
+    _linked[record] = expense;
+  }
+
+  static void _removeLinked(Object record) {
+    final expense = _linked.remove(record);
+    if (expense != null) _expenses.remove(expense);
   }
 
   static void addPolicy(InsurancePolicy policy) {
     _policies.add(policy);
-    final premium = policy.premiumAmount;
-    if (premium != null) {
-      _addLinkedExpense(
+    _syncPolicy(null, policy);
+  }
+
+  static void updatePolicy(InsurancePolicy old, InsurancePolicy policy) {
+    _policies[_policies.indexOf(old)] = policy;
+    _syncPolicy(old, policy);
+  }
+
+  static void deletePolicy(InsurancePolicy policy) {
+    _policies.remove(policy);
+    _removeLinked(policy);
+  }
+
+  static void _syncPolicy(InsurancePolicy? old, InsurancePolicy policy) =>
+      _syncLinked(
+        old,
+        policy,
         policy.assetId,
         ExpenseType.insurancePremium,
-        premium,
+        policy.premiumAmount,
         policy.startDate,
       );
-    }
-  }
 
   static void addWarranty(Warranty warranty) {
     _warranties.add(warranty);
-    final cost = warranty.cost;
-    if (cost != null) {
-      _addLinkedExpense(
-        warranty.assetId,
-        ExpenseType.warranty,
-        cost,
-        warranty.startDate,
-      );
-    }
+    _syncWarranty(null, warranty);
   }
+
+  static void updateWarranty(Warranty old, Warranty warranty) {
+    _warranties[_warranties.indexOf(old)] = warranty;
+    _syncWarranty(old, warranty);
+  }
+
+  static void deleteWarranty(Warranty warranty) {
+    _warranties.remove(warranty);
+    _removeLinked(warranty);
+  }
+
+  static void _syncWarranty(Warranty? old, Warranty warranty) => _syncLinked(
+    old,
+    warranty,
+    warranty.assetId,
+    ExpenseType.warranty,
+    warranty.cost,
+    warranty.startDate,
+  );
 
   static void addService(ServiceRecord record) {
     _services.add(record);
-    final cost = record.cost;
-    if (cost != null) {
-      _addLinkedExpense(
+    _syncService(null, record);
+  }
+
+  static void updateService(ServiceRecord old, ServiceRecord record) {
+    _services[_services.indexOf(old)] = record;
+    _syncService(old, record);
+  }
+
+  static void deleteService(ServiceRecord record) {
+    _services.remove(record);
+    _removeLinked(record);
+  }
+
+  static void _syncService(ServiceRecord? old, ServiceRecord record) =>
+      _syncLinked(
+        old,
+        record,
         record.assetId,
         record.type == ServiceType.repair
             ? ExpenseType.repair
             : ExpenseType.maintenance,
-        cost,
+        record.cost,
         record.serviceDate,
       );
-    }
-  }
 
   static List<InsurancePolicy> policiesFor(String assetId) =>
       _policies.where((p) => p.assetId == assetId).toList();
@@ -252,5 +318,6 @@ class AppStore {
     _policies.clear();
     _warranties.clear();
     _services.clear();
+    _linked.clear();
   }
 }

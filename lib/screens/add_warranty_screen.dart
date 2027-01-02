@@ -3,9 +3,12 @@ import '../data/app_store.dart';
 import '../models/warranty.dart';
 
 class AddWarrantyScreen extends StatefulWidget {
-  const AddWarrantyScreen({super.key, required this.assetId});
+  const AddWarrantyScreen({super.key, required this.assetId, this.warranty});
 
   final String assetId;
+
+  // Null means a new warranty, otherwise this warranty is edited.
+  final Warranty? warranty;
 
   @override
   State<AddWarrantyScreen> createState() => _AddWarrantyScreenState();
@@ -13,11 +16,17 @@ class AddWarrantyScreen extends StatefulWidget {
 
 class _AddWarrantyScreenState extends State<AddWarrantyScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _provider = TextEditingController();
-  final _cost = TextEditingController();
-  WarrantyType _type = WarrantyType.manufacturer;
-  DateTime? _start;
-  DateTime? _expiry;
+  late final _provider = TextEditingController(text: widget.warranty?.provider);
+  late final _cost = TextEditingController(
+    text: widget.warranty == null
+        ? null
+        : AppStore.linkedAmount(widget.warranty!)?.toStringAsFixed(2),
+  );
+  late WarrantyType _type = widget.warranty?.type ?? WarrantyType.manufacturer;
+  late DateTime? _start = widget.warranty?.startDate;
+  late DateTime? _expiry = widget.warranty?.expiryDate;
+
+  bool get _isEdit => widget.warranty != null;
 
   String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -56,16 +65,42 @@ class _AddWarrantyScreenState extends State<AddWarrantyScreen> {
       return;
     }
     final provider = _provider.text.trim();
-    AppStore.addWarranty(
-      Warranty(
-        assetId: widget.assetId,
-        type: _type,
-        startDate: start,
-        expiryDate: expiry,
-        provider: provider.isEmpty ? null : provider,
-        cost: double.tryParse(_cost.text.trim()),
+    final warranty = Warranty(
+      assetId: widget.assetId,
+      type: _type,
+      startDate: start,
+      expiryDate: expiry,
+      provider: provider.isEmpty ? null : provider,
+      cost: double.tryParse(_cost.text.trim()),
+    );
+    if (_isEdit) {
+      AppStore.updateWarranty(widget.warranty!, warranty);
+    } else {
+      AppStore.addWarranty(warranty);
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete warranty?'),
+        content: const Text('Its expense will also be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    AppStore.deleteWarranty(widget.warranty!);
     Navigator.pop(context);
   }
 
@@ -79,7 +114,13 @@ class _AddWarrantyScreenState extends State<AddWarrantyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Warranty')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit Warranty' : 'Add Warranty'),
+        actions: [
+          if (_isEdit)
+            IconButton(icon: const Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(

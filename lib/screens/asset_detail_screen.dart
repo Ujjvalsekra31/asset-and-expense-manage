@@ -144,6 +144,9 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           for (final p in policies)
             Card(
               child: ListTile(
+                onTap: () => _open(
+                  AddInsuranceScreen(assetId: asset.id, policy: p),
+                ),
                 title: Text('${p.provider} • ${p.policyNumber}'),
                 subtitle: Text(
                   '${_format(p.startDate)} to ${_format(p.expiryDate)}',
@@ -161,6 +164,9 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           for (final w in warranties)
             Card(
               child: ListTile(
+                onTap: () => _open(
+                  AddWarrantyScreen(assetId: asset.id, warranty: w),
+                ),
                 title: Text(
                   w.provider == null
                       ? w.type.label
@@ -182,6 +188,9 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           for (final s in services)
             Card(
               child: ListTile(
+                onTap: () => _open(
+                  AddServiceScreen(assetId: asset.id, record: s),
+                ),
                 title: Text(
                   s.provider == null
                       ? s.type.label

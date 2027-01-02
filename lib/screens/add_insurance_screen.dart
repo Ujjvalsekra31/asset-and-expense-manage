@@ -3,9 +3,12 @@ import '../data/app_store.dart';
 import '../models/insurance.dart';
 
 class AddInsuranceScreen extends StatefulWidget {
-  const AddInsuranceScreen({super.key, required this.assetId});
+  const AddInsuranceScreen({super.key, required this.assetId, this.policy});
 
   final String assetId;
+
+  // Null means a new policy, otherwise this policy is edited.
+  final InsurancePolicy? policy;
 
   @override
   State<AddInsuranceScreen> createState() => _AddInsuranceScreenState();
@@ -13,11 +16,19 @@ class AddInsuranceScreen extends StatefulWidget {
 
 class _AddInsuranceScreenState extends State<AddInsuranceScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _provider = TextEditingController();
-  final _number = TextEditingController();
-  final _premium = TextEditingController();
-  DateTime? _start;
-  DateTime? _expiry;
+  late final _provider = TextEditingController(text: widget.policy?.provider);
+  late final _number = TextEditingController(
+    text: widget.policy?.policyNumber,
+  );
+  late final _premium = TextEditingController(
+    text: widget.policy == null
+        ? null
+        : AppStore.linkedAmount(widget.policy!)?.toStringAsFixed(2),
+  );
+  late DateTime? _start = widget.policy?.startDate;
+  late DateTime? _expiry = widget.policy?.expiryDate;
+
+  bool get _isEdit => widget.policy != null;
 
   String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -62,7 +73,8 @@ class _AddInsuranceScreenState extends State<AddInsuranceScreen> {
     final number = _number.text.trim();
     final duplicate = AppStore.policiesFor(widget.assetId).any(
           (p) =>
-      p.provider == provider &&
+      p != widget.policy &&
+          p.provider == provider &&
           p.policyNumber == number &&
           p.startDate == start,
     );
@@ -70,17 +82,44 @@ class _AddInsuranceScreenState extends State<AddInsuranceScreen> {
       _showMessage('This policy is already added');
       return;
     }
-    AppStore.addPolicy(
-      InsurancePolicy(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        assetId: widget.assetId,
-        provider: provider,
-        policyNumber: number,
-        startDate: start,
-        expiryDate: expiry,
-        premiumAmount: double.tryParse(_premium.text.trim()),
+    final policy = InsurancePolicy(
+      id: widget.policy?.id ??
+          DateTime.now().microsecondsSinceEpoch.toString(),
+      assetId: widget.assetId,
+      provider: provider,
+      policyNumber: number,
+      startDate: start,
+      expiryDate: expiry,
+      premiumAmount: double.tryParse(_premium.text.trim()),
+    );
+    if (_isEdit) {
+      AppStore.updatePolicy(widget.policy!, policy);
+    } else {
+      AppStore.addPolicy(policy);
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete insurance?'),
+        content: const Text('Its premium expense will also be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    AppStore.deletePolicy(widget.policy!);
     Navigator.pop(context);
   }
 
@@ -95,7 +134,13 @@ class _AddInsuranceScreenState extends State<AddInsuranceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Insurance')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit Insurance' : 'Add Insurance'),
+        actions: [
+          if (_isEdit)
+            IconButton(icon: const Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
