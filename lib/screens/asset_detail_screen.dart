@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import '../models/asset.dart';
+import '../models/expense.dart';
 import 'add_asset_screen.dart';
+import 'add_expense_screen.dart';
 import 'add_insurance_screen.dart';
 import 'add_service_screen.dart';
 import 'add_warranty_screen.dart';
@@ -54,12 +56,21 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
 
   String _format(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
+  String _money(double amount) => '₹${amount.toStringAsFixed(2)}';
+
   Future<void> _open(Widget screen) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => screen),
     );
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Reload the asset, because an expense can change its purchase date.
+    setState(() {
+      _asset = AppStore.assets.firstWhere(
+            (a) => a.id == _asset.id,
+        orElse: () => _asset,
+      );
+    });
   }
 
   Widget _empty(String text) {
@@ -72,6 +83,15 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
     final policies = AppStore.policiesFor(asset.id);
     final warranties = AppStore.warrantiesFor(asset.id);
     final services = AppStore.servicesFor(asset.id);
+    final expenses = AppStore.expenses
+        .where((e) => e.assetId == asset.id)
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    var price = 'Not added';
+    for (final e in expenses) {
+      if (e.type == ExpenseType.purchase) price = _money(e.amount);
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -89,8 +109,34 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
             trailing: Text(asset.category.label),
           ),
           ListTile(
+            title: const Text('Purchase date'),
+            trailing: Text(
+              asset.purchaseDate == null
+                  ? 'Not added'
+                  : _format(asset.purchaseDate!),
+            ),
+          ),
+          ListTile(title: const Text('Purchase price'), trailing: Text(price)),
+          ListTile(
             title: const Text('Total cost of ownership'),
-            trailing: Text('₹${AppStore.tco(asset.id).toStringAsFixed(2)}'),
+            trailing: Text(_money(AppStore.tco(asset.id))),
+          ),
+          const Divider(),
+          const Text('Expenses'),
+          if (expenses.isEmpty) _empty('No expenses added yet.'),
+          for (final e in expenses)
+            Card(
+              child: ListTile(
+                onTap: () => _open(AddExpenseScreen(expense: e)),
+                title: Text(e.type.label),
+                subtitle: Text(_format(e.date)),
+                trailing: Text(_money(e.amount)),
+              ),
+            ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => _open(AddExpenseScreen(assetId: asset.id)),
+            child: const Text('Add expense'),
           ),
           const Divider(),
           const Text('Insurance'),

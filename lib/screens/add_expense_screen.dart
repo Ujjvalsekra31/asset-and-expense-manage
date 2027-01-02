@@ -3,10 +3,13 @@ import '../data/app_store.dart';
 import '../models/expense.dart';
 
 class AddExpenseScreen extends StatefulWidget {
-  const AddExpenseScreen({super.key, this.expense});
+  const AddExpenseScreen({super.key, this.expense, this.assetId});
 
   // Null means a new expense, otherwise this expense is edited.
   final Expense? expense;
+
+  // Asset already chosen when the form is opened from its detail screen.
+  final String? assetId;
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -17,7 +20,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   late final _amount = TextEditingController(
     text: widget.expense?.amount.toStringAsFixed(2),
   );
-  late String _assetId = widget.expense?.assetId ?? AppStore.assets.first.id;
+  late String _assetId =
+      widget.expense?.assetId ?? widget.assetId ?? AppStore.assets.first.id;
   late ExpenseType _type = widget.expense?.type ?? ExpenseType.maintenance;
   late DateTime _date = widget.expense?.date ?? DateTime.now();
 
